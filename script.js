@@ -1,49 +1,53 @@
 console.log("JS FILE LOADED ✅");
+
 const container = document.getElementById("product-container");
 const inputBox = document.getElementById("inputBox");
 const btn = document.getElementById("btn");
 const suggestionBox = document.getElementById("suggestions");
+const paginationDiv = document.getElementById("pagination");
 
 let allProducts = [];
 let currentPage = 1;
-let itemsPerPage = 8; // show 8 products per page
+const itemsPerPage = 8;
 
 // ================= FETCH PRODUCTS =================
 fetch("https://dummyjson.com/products")
   .then((res) => res.json())
   .then((data) => {
-    allProducts = data.products; // store all products
+    allProducts = data.products || [];
+    currentPage = 1;
     renderPaginatedProducts();
   })
   .catch((err) => console.error("Error fetching products:", err));
 
 // ================= RENDER PRODUCTS =================
 function renderProducts(products) {
+  if (!container) return;
   container.innerHTML = "";
 
-  allProducts.forEach((product) => {
+  products.forEach((product) => {
     const card = document.createElement("div");
     card.className = "product-card";
 
     const img = document.createElement("img");
     img.src = product.thumbnail;
+    img.alt = product.title;
 
     const title = document.createElement("h3");
-    title.innerText = product.title;
+    title.textContent = product.title;
 
     const desc = document.createElement("p");
-    desc.innerText = product.description.slice(0, 60) + "...";
+    desc.textContent =
+      product.description.length > 60
+        ? product.description.slice(0, 60) + "..."
+        : product.description;
 
     const price = document.createElement("p");
     price.className = "price";
-    price.innerText = "₹ " + product.price;
+    price.textContent = "₹ " + product.price;
 
-    card.appendChild(img);
-    card.appendChild(title);
-    card.appendChild(desc);
-    card.appendChild(price);
+    card.append(img, title, desc, price);
 
-    // ✅ CLICK PRODUCT → SAVE VISIT + REDIRECT
     card.addEventListener("click", () => {
       saveVisit(product);
       window.location.href = `product.html?id=${product.id}`;
@@ -53,31 +57,29 @@ function renderProducts(products) {
   });
 }
 
-// ================= LOCAL STORAGE: SAVE SEARCH =================
+// ================= SEARCH HISTORY =================
 function saveSearch(query) {
-  let history = JSON.parse(localStorage.getItem("searchHistory")) || [];
-
-  // avoid duplicate search
-  if (!history.includes(query)) {
-    history.push(query);
-  }
-
+  const history = JSON.parse(localStorage.getItem("searchHistory")) || [];
+  if (!history.includes(query)) history.push(query);
   localStorage.setItem("searchHistory", JSON.stringify(history));
-  localStorage.setItem("testKey", "Hello World");
-  console.log("Saved in localStorage:", history);
 }
 
-// ================= SHOW SEARCH SUGGESTIONS =================
 function showSuggestions(text = "") {
-  let history = JSON.parse(localStorage.getItem("searchHistory")) || [];
+  if (!suggestionBox) return;
 
+  const history = JSON.parse(localStorage.getItem("searchHistory")) || [];
   suggestionBox.innerHTML = "";
 
+  if (!text) {
+    suggestionBox.style.display = "none";
+    return;
+  }
+
   const filtered = history.filter((item) =>
-    item.toLowerCase().includes(text.toLowerCase()),
+    item.toLowerCase().includes(text.toLowerCase())
   );
 
-  if (filtered.length === 0) {
+  if (!filtered.length) {
     suggestionBox.style.display = "none";
     return;
   }
@@ -85,9 +87,8 @@ function showSuggestions(text = "") {
   filtered.forEach((item) => {
     const div = document.createElement("div");
     div.className = "suggestion-item";
-    div.innerText = item;
+    div.textContent = item;
 
-    // click suggestion → fill input
     div.addEventListener("click", () => {
       inputBox.value = item;
       suggestionBox.style.display = "none";
@@ -99,92 +100,63 @@ function showSuggestions(text = "") {
   suggestionBox.style.display = "block";
 }
 
-// ================= INPUT EVENT (FILTER SUGGESTIONS) =================
-inputBox.addEventListener("input", () => {
-  const text = inputBox.value.trim();
-  showSuggestions(text);
-});
+// ================= INPUT EVENTS =================
+if (inputBox) {
+  inputBox.addEventListener("input", () => {
+    showSuggestions(inputBox.value.trim());
+  });
+}
 
-// ================= SEARCH BUTTON CLICK =================
-// btn.addEventListener("click", () => {
-//   console.log("BUTTON CLICKED ✅");
-//   const query = inputBox.value.trim();
-//   console.log("BUTTON CLICKED ✅");
+if (btn) {
+  btn.addEventListener("click", () => {
+    const query = inputBox.value.trim();
+    if (!query) return;
 
-//   if (!query) {
-//     alert("Please type something!");
-//     return;
-//   }
+    saveSearch(query);
+    window.location.href = `search.html?q=${encodeURIComponent(query)}`;
+  });
+}
 
-//   saveSearch(query); // save in localStorage
-
-//   // redirect to search page
-//   // window.location.href = `search.html?q=${query}`;
-
-//   inputBox.value = "";
-// });
-
-btn.addEventListener("click", () => {
-  const query = inputBox.value.trim();
-
-  if (!query) return;
-
-  saveSearch(query);
-
-  console.log(
-    "localStorage before redirect:",
-    localStorage.getItem("searchHistory"),
-  );
-
-  // 🔥 delay redirect so storage is visible
-  setTimeout(() => {
-    window.location.href = `search.html?q=${query}`;
-  }, 300);
-});
-
-// ================= HIDE SUGGESTIONS WHEN CLICK OUTSIDE =================
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".search-box")) {
-    suggestionBox.style.display = "none";
+    if (suggestionBox) suggestionBox.style.display = "none";
   }
 });
 
+// ================= VISIT HISTORY =================
 function saveVisit(product) {
-  let visits = JSON.parse(localStorage.getItem("visitHistory")) || [];
+  const visits = JSON.parse(localStorage.getItem("visitHistory")) || [];
 
-  const visitData = {
+  visits.push({
     id: product.id,
     title: product.title,
-    time: new Date().toISOString(), // timestamp
-  };
-
-  visits.push(visitData);
+    time: new Date().toISOString(),
+  });
 
   localStorage.setItem("visitHistory", JSON.stringify(visits));
-
-  console.log("Visit saved:", visits);
 }
 
+// ================= PAGINATION =================
 function renderPaginationButtons() {
-  const paginationDiv = document.getElementById("pagination");
+  if (!paginationDiv) return;
   paginationDiv.innerHTML = "";
 
   const totalPages = Math.ceil(allProducts.length / itemsPerPage);
+  if (totalPages <= 1) return;
 
   for (let i = 1; i <= totalPages; i++) {
-    const btn = document.createElement("button");
-    btn.innerText = i;
+    const button = document.createElement("button");
+    button.textContent = i;
+    if (i === currentPage) button.classList.add("active-page");
 
-    if (i === currentPage) {
-      btn.className = "active-page";
-    }
-
-    btn.addEventListener("click", () => {
-      currentPage = i;
-      renderPaginatedProducts();
+    button.addEventListener("click", () => {
+      if (currentPage !== i) {
+        currentPage = i;
+        renderPaginatedProducts();
+      }
     });
 
-    paginationDiv.appendChild(btn);
+    paginationDiv.appendChild(button);
   }
 }
 
@@ -193,7 +165,6 @@ function renderPaginatedProducts() {
   const end = start + itemsPerPage;
 
   const paginatedProducts = allProducts.slice(start, end);
-
   renderProducts(paginatedProducts);
   renderPaginationButtons();
 }
